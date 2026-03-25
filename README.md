@@ -155,17 +155,6 @@ The MySQL user needs at minimum:
 
 ---
 
-## Customization
-
-- **Swap the database** — Point the MySQL credentials to any database (not just Instagram analytics); the dynamic schema fetch adapts automatically.
-- **Change the LLM** — Replace GPT-4o-mini with GPT-4o or any compatible model in both workflows for better reasoning on complex queries.
-- **Add a Slack/Discord front-end** — Replace the Chat Trigger in the parent with a Slack or Discord trigger to deploy as a team bot.
-- **Enable write operations** — Modify the child workflow's system prompt to allow `INSERT`/`UPDATE`/`DELETE` (use with caution and proper access controls).
-- **Limit table access** — Add a `WHERE c.TABLE_NAME IN (...)` filter in the Fetch Schema node to restrict which tables the LLM can query.
-- **Add query logging** — Insert a node in the child workflow after Clean SQL to log every generated query for auditing.
-
----
-
 ## Error Handling
 
 | Scenario | Behavior |
