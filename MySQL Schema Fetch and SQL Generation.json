@@ -1,0 +1,284 @@
+{
+  "name": "MySQL Schema Fetch and SQL Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n    'schema' AS type,\n    CONCAT(\n        'Table: ', c.TABLE_NAME, '\\n',\n        'Columns: ',\n        GROUP_CONCAT(\n            CONCAT(c.COLUMN_NAME, ' (', c.DATA_TYPE, ')')\n            ORDER BY c.ORDINAL_POSITION\n            SEPARATOR ', '\n        )\n    ) AS result\nFROM \n    INFORMATION_SCHEMA.COLUMNS c\nWHERE \n    c.TABLE_SCHEMA = DATABASE()\nGROUP BY \n    c.TABLE_NAME\n\nUNION ALL\n\nSELECT \n    'relationship' AS type,\n    CONCAT(\n        kcu.TABLE_NAME, '.', kcu.COLUMN_NAME,\n        ' → ', kcu.REFERENCED_TABLE_NAME, '.', \n        kcu.REFERENCED_COLUMN_NAME\n    ) AS result\nFROM \n    INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu\nWHERE \n    kcu.TABLE_SCHEMA = DATABASE()\n    AND kcu.REFERENCED_TABLE_NAME IS NOT NULL;",
+        "options": {
+          "queryReplacement": "={{ $json.chatInput }}"
+        }
+      },
+      "id": "419fad2b-d935-400c-9438-326ee86cce37",
+      "name": "Fetch Schema",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        112
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "a9ha8PRtG1yDomLG",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Fetch Schema').all();\n\nconst userQuestion =$('When Executed by Another Workflow').first().json.query \n\n\n// Separate schema and relationships\nconst schemaRows = rows.filter(r => r.json.type === 'schema');\nconst relationshipRows = rows.filter(r => r.json.type === 'relationship');\n\nconst schema = schemaRows.map(r => r.json.result).join('\\n\\n');\nconst relationships = relationshipRows.length > 0\n  ? relationshipRows.map(r => r.json.result).join('\\n')\n  : 'No relationships found';\n\nreturn [{\n  json: {\n    schema: schema,\n    relationships: relationships,\n    userQuestion: userQuestion\n  }\n}];"
+      },
+      "id": "54862892-9386-4b42-9fc0-2b0a32751ecf",
+      "name": "Format Schema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userQuestion }}",
+        "options": {
+          "systemMessage": "=You are an expert SQL assistant.\n\nDatabase Schema:\n{{ $('Format Schema').first().json.schema }}\n\nTable Relationships:\n{{ $('Format Schema').first().json.relationships }}\n\nRules:\n- Identify the correct table based on the schema and relationships above\n- Only use tables and columns from the schema above\n- Use JOINs where relationships exist between tables\n- Never hallucinate or assume table or column names\n- If the question cannot be answered with the schema say exactly: Schema insufficient\n- Return plain SQL only\n- No backticks, no markdown, no ```sql formatting\n- Each SQL clause on a new line (SELECT, FROM, WHERE, GROUP BY, ORDER BY)\n- Do not add any explanation unless the user asks for it "
+        }
+      },
+      "id": "e375b3ea-5870-49ad-894f-921234d5b1df",
+      "name": "Generate SQL",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [
+        -864,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "7df1800f-677b-451d-a9dc-9cc8a648b95c",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        304
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Sz3bWl1EMsds1bdF",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw SQL output from Generate SQL node\nlet sql = $input.first().json.output;\n\n// Clean and format the SQL\nlet cleaned = sql\n  .replace(/```sql/gi, '')   // Remove markdown code block if AI adds it\n  .replace(/```/g, '')        // Remove closing markdown\n  .replace(/\\\\n/g, '\\n')      // Convert literal \\n to real newlines\n  .trim();\n\nreturn [{ json: { sql: cleaned } }];\n"
+      },
+      "id": "0304ada0-05e5-4771-99e4-ae0aa0075c22",
+      "name": "Clean SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "condition-001",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "39062edb-30cf-4698-abf3-95f4b00da431",
+      "name": "Has Valid SQL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "d3e34719-4fdc-4953-9b1e-c5cb86f61fc2",
+      "name": "Execute SQL",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        0
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "a9ha8PRtG1yDomLG",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Return error message to user\nconst error = $input.first().json.error;\nreturn [{ json: { response: `Sorry, I could not generate a SQL query. Reason: ${error}` } }];"
+      },
+      "id": "f40aab19-2fbd-4261-acff-a2a78033ae0a",
+      "name": "Handle Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1600,
+        112
+      ],
+      "id": "e7d38896-ceaf-4b1b-b51f-fa7019efffc0",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Fetch Schema": {
+      "main": [
+        [
+          {
+            "node": "Format Schema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Schema": {
+      "main": [
+        [
+          {
+            "node": "Generate SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate SQL": {
+      "main": [
+        [
+          {
+            "node": "Clean SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean SQL": {
+      "main": [
+        [
+          {
+            "node": "Has Valid SQL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid SQL?": {
+      "main": [
+        [
+          {
+            "node": "Execute SQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL": {
+      "main": [
+        []
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate SQL",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Fetch Schema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "cfe719b1-8643-41a8-ae20-7e8846a8dafc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "279f95841d8b70fed23b1c0a1e83f567c347d5a299ad6aaf7d460b5e56ff53b3"
+  },
+  "id": "fX6aCQeykGAC8eBl",
+  "tags": []
+}

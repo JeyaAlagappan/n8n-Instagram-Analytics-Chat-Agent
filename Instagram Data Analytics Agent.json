@@ -1,0 +1,173 @@
+{
+  "name": "Instagram Data Analytics Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You are a database assistant.\n\nWhen the user asks a question, immediately call the \"DB AI Agent\" tool and pass the user's exact question as the input.\n\nReturn the result from the tool to the user in plain English.\n\nDo not generate SQL yourself.\nDo not answer without calling the tool first.\nAlways call the tool — no exceptions."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -64,
+        -80
+      ],
+      "id": "58d1b915-a1d9-4e0f-8f1d-5349acab8ced",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -112,
+        112
+      ],
+      "id": "f368ad97-8cca-41fc-83bf-8279d621a43a",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Sz3bWl1EMsds1bdF",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        32,
+        112
+      ],
+      "id": "29b883e9-7849-4a7b-9e21-57fecd12fd99",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -272,
+        -48
+      ],
+      "id": "84578a36-95cd-450e-8fb7-6c1cf4797504",
+      "name": "When chat message received",
+      "webhookId": "2e14e4a4-f56f-4e08-a356-f1654bb48f3e"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "fX6aCQeykGAC8eBl",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fX6aCQeykGAC8eBl",
+          "cachedResultName": "MySQL Schema Fetch and SQL Generation"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $json.chatInput }}"
+          },
+          "matchingColumns": [
+            "query"
+          ],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        144,
+        112
+      ],
+      "id": "428d4bae-f700-4410-ae79-1136591d4cc1",
+      "name": "Call 'MySQL Schema Fetch and SQL Generation'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'MySQL Schema Fetch and SQL Generation'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "55dab0ba-4b61-47ab-9fa1-bbb5a94a68cf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "279f95841d8b70fed23b1c0a1e83f567c347d5a299ad6aaf7d460b5e56ff53b3"
+  },
+  "id": "tBqxUIU6jduGB7QZ",
+  "tags": []
+}
